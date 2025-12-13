@@ -1,4 +1,4 @@
-#include "fileCopierExe.h"
+﻿#include "fileCopierExe.h"
 #include "ui_fileCopierExe.h"
 #include "decryptionworker.h" // <-- 包含我们的新工作类
 #include <QFileDialog>
@@ -18,9 +18,14 @@ fileCopierExe::fileCopierExe(QWidget *parent)
 fileCopierExe::~fileCopierExe()
 {
 	// 确保程序退出时，线程能被安全地终止
-	if (m_workerThread && m_workerThread->isRunning()) {
-		m_workerThread->quit();
-		m_workerThread->wait();
+	if (m_workerThread) {
+		// 如果线程还在运行，请求退出并等待
+		if (m_workerThread->isRunning()) {
+			m_workerThread->quit();
+			m_workerThread->wait();
+		}
+		delete m_workerThread;
+		m_workerThread = nullptr;
 	}
 	delete ui;
 }
@@ -43,8 +48,7 @@ void fileCopierExe::on_selectSourceButton_clicked()
 
 void fileCopierExe::on_selectDestButton_clicked()
 {
-	QString dir = QFileDialog::getExistingDirectory(this, QString::fromLocal8Bit("选择目标文件夹"), "",
-		QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+	QString dir = QFileDialog::getExistingDirectory(this, QString::fromLocal8Bit("选择目标文件夹"), "",QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
 	if (!dir.isEmpty()) {
 		ui->destPathLineEdit->setText(QDir::toNativeSeparators(dir));
 		log(QString::fromLocal8Bit("已选择目标文件夹: ") + dir);
@@ -71,6 +75,13 @@ void fileCopierExe::on_startButton_clicked()
 	ui->logTextEdit->clear();
 	log(QString::fromLocal8Bit("开始处理..."));
 
+	if (m_workerThread) {
+		m_workerThread->quit();
+		m_workerThread->wait();
+		delete m_workerThread;
+		m_workerThread = nullptr;
+	}
+
 	// 1. 创建线程和工作对象
 	m_workerThread = new QThread();
 	DecryptionWorker* worker = new DecryptionWorker();
@@ -95,7 +106,6 @@ void fileCopierExe::on_startButton_clicked()
 
 	//    e. 线程退出后，自动清理 worker 和 thread 对象
 	connect(m_workerThread, &QThread::finished, worker, &QObject::deleteLater);
-	connect(m_workerThread, &QThread::finished, m_workerThread, &QObject::deleteLater);
 
 	// 4. 启动线程
 	m_workerThread->start();
@@ -115,14 +125,16 @@ void fileCopierExe::handleWorkerError(const QString& error)
 // 新增的处理完成槽函数
 void fileCopierExe::onProcessingFinished()
 {
-	if (m_workerThread && m_workerThread->isRunning()) {
-		m_workerThread->quit(); // 请求线程停止
-		m_workerThread->wait(); // 等待线程真正停止
+	if (m_workerThread) {
+		m_workerThread->quit();
+		m_workerThread->wait();
+		delete m_workerThread;
+		m_workerThread = nullptr; // 关键：置空指针，防止析构函数再次访问
 	}
+
 	log("-------------------------");
 	log(QString::fromLocal8Bit("所有文件处理完成！"));
 	QMessageBox::information(this, QString::fromLocal8Bit("完成"), QString::fromLocal8Bit("所有文件已处理完成！"));
 
-	// 恢复按钮
 	ui->startButton->setEnabled(true);
 }

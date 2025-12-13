@@ -1,13 +1,14 @@
-#include "decryptionworker.h"
+﻿#include "decryptionworker.h"
 #include <fstream>
 #include <windows.h>
 #include <atlbase.h>
 #include <algorithm>
 #include <cctype>
+#include <vector> // 新增
 
 namespace fs = std::filesystem;
 
-// --- 所有辅助函数 (HResultToString, GetProperty, CallMethod, BstrToStdString) 保持不变 ---
+// --- 所有辅助函数保持不变 ---
 QString HResultToString(HRESULT hr) {
 	return QString("0x%1").arg((unsigned int)hr, 8, 16, QLatin1Char('0'));
 }
@@ -43,27 +44,58 @@ std::string BstrToStdString(BSTR bstr) {
 }
 // --- 辅助函数结束 ---
 
-DecryptionWorker::DecryptionWorker(QObject *parent) : QObject(parent) {}
+DecryptionWorker::DecryptionWorker(QObject* parent) : QObject(parent) {}
 
-// [重写] 主处理函数，负责递归遍历和任务分发
 void DecryptionWorker::processFiles(const QString& sourceDir, const QString& destDir)
 {
-	// --- COM 初始化和连接部分 (保持不变) ---
 	HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 	if (FAILED(hr)) { emit errorOccurred(QString::fromLocal8Bit("错误: 线程内 COM 初始化失败。")); emit finished(); return; }
 
 	CComPtr<IDispatch> pDTE;
-	// ... (所有获取 pDTE 的代码保持不变) ...
 	CLSID clsid;
-	hr = CLSIDFromProgID(L"VisualStudio.DTE.15.0", &clsid);
-	if (FAILED(hr)) { emit errorOccurred(QString::fromLocal8Bit("错误: 找不到 VS2017 COM 对象。")); CoUninitialize(); emit finished(); return; }
-	CComPtr<IUnknown> pUnk;
-	hr = GetActiveObject(clsid, NULL, &pUnk);
-	if (FAILED(hr)) { emit errorOccurred(QString::fromLocal8Bit("错误: 找不到正在运行的 VS2017 实例。")); CoUninitialize(); emit finished(); return; }
-	hr = pUnk->QueryInterface(IID_IDispatch, (void**)&pDTE);
-	if (FAILED(hr) || pDTE == nullptr) { emit errorOccurred(QString::fromLocal8Bit("错误: 无法连接到 VS DTE 接口。")); CoUninitialize(); emit finished(); return; }
 
-	emit logMessage(QString::fromLocal8Bit("成功连接到 Visual Studio 2017 实例!"));
+	// [修改] 智能尝试连接不同版本的 Visual Studio
+	// 优先尝试 VS 2022 (17.0), 然后是 2019 (16.0), 最后是 2017 (15.0)
+	std::vector<const wchar_t*> vsVersions = {
+		L"VisualStudio.DTE.17.0", // VS 2022
+		L"VisualStudio.DTE.16.0", // VS 2019
+		L"VisualStudio.DTE.15.0"  // VS 2017
+	};
+
+	bool connected = false;
+	QString connectedVersionName;
+
+	CComPtr<IUnknown> pUnk;
+
+	for (const auto& versionProgID : vsVersions) {
+		hr = CLSIDFromProgID(versionProgID, &clsid);
+		if (SUCCEEDED(hr)) {
+			// 尝试获取该版本正在运行的实例
+			hr = GetActiveObject(clsid, NULL, &pUnk);
+			if (SUCCEEDED(hr)) {
+				connected = true;
+				connectedVersionName = QString::fromWCharArray(versionProgID);
+				break; // 成功连接，跳出循环
+			}
+		}
+	}
+
+	if (!connected) {
+		emit errorOccurred(QString::fromLocal8Bit("错误: 未找到正在运行的 Visual Studio (支持 2022, 2019, 2017)。\n请手动打开 VS 窗口。"));
+		CoUninitialize();
+		emit finished();
+		return;
+	}
+
+	hr = pUnk->QueryInterface(IID_IDispatch, (void**)&pDTE);
+	if (FAILED(hr) || pDTE == nullptr) {
+		emit errorOccurred(QString::fromLocal8Bit("错误: 无法连接到 VS DTE 接口。"));
+		CoUninitialize();
+		emit finished();
+		return;
+	}
+
+	emit logMessage(QString::fromLocal8Bit("成功连接到实例: ") + connectedVersionName);
 
 	try {
 		CComVariant itemOpsResult;
@@ -77,32 +109,24 @@ void DecryptionWorker::processFiles(const QString& sourceDir, const QString& des
 		fs::path source_base_path = sourceDir.toStdWString();
 		fs::path dest_base_path = destDir.toStdWString();
 
-		// 使用 recursive_directory_iterator 进行深度遍历
 		for (const auto& entry : fs::recursive_directory_iterator(source_base_path)) {
-			// 计算源文件相对于源根目录的路径
 			fs::path relative_path = fs::relative(entry.path(), source_base_path);
-			// 计算出它在目标目录中应有的完整路径
 			fs::path dest_path = dest_base_path / relative_path;
 
 			if (entry.is_directory()) {
-				// 如果是目录，就在目标位置创建它
 				fs::create_directories(dest_path);
 				emit logMessage(QString::fromLocal8Bit("创建目录: ") + QString::fromStdWString(dest_path.wstring()));
 			}
 			else if (entry.is_regular_file()) {
-				// 如果是文件，判断其类型
 				std::string extension = entry.path().extension().string();
-				// 转换为小写以便比较
 				std::transform(extension.begin(), extension.end(), extension.begin(),
-					[](unsigned char c) { return ::tolower(c); }); // <-- 在 tolower 前面加上 ::
+					[](unsigned char c) { return ::tolower(c); });
 
 				if (extension == ".h" || extension == ".cpp") {
-					// 如果是 .h 或 .cpp 文件，调用解密流程
 					emit logMessage(QString::fromLocal8Bit("\n正在解密文件: ") + QString::fromStdWString(entry.path().filename().wstring()));
 					processSingleEncryptedFile(pDTE, pItemOperations, entry.path(), dest_path);
 				}
 				else {
-					// 否则，直接复制文件
 					emit logMessage(QString::fromLocal8Bit("直接复制文件: ") + QString::fromStdWString(entry.path().filename().wstring()));
 					std::error_code ec;
 					fs::copy(entry.path(), dest_path, fs::copy_options::overwrite_existing, ec);
@@ -124,16 +148,14 @@ void DecryptionWorker::processFiles(const QString& sourceDir, const QString& des
 	emit finished();
 }
 
-// [新增] 真正执行COM自动化解密的函数
+// [保持不变] 真正执行COM自动化解密的函数
 bool DecryptionWorker::processSingleEncryptedFile(IDispatch* pDTE, IDispatch* pItemOperations, const fs::path& sourceFile, const fs::path& destFile)
 {
+	// ... 此函数的逻辑与 VS 版本无关，完全保持原样即可 ...
 	HRESULT hr;
-
-	// 使用 ItemOperations.OpenFile
 	CComVariant result;
 	CComBSTR bstrFilePath(sourceFile.c_str());
 	CComVariant p1(bstrFilePath);
-
 	VARIANT params[] = { p1 };
 	hr = CallMethod(pItemOperations, L"OpenFile", params, 1, result);
 
@@ -177,9 +199,7 @@ bool DecryptionWorker::processSingleEncryptedFile(IDispatch* pDTE, IDispatch* pI
 	dummyResult.Clear();
 	CallMethod(pWindow, L"Close", closeParams, 1, dummyResult);
 
-	// --- 文件写入操作 ---
 	fs::path final_dest_path = destFile;
-	// 构造临时 .txt 文件路径
 	fs::path temp_txt_path = final_dest_path.parent_path() / (final_dest_path.stem().wstring() + L".txt");
 
 	std::ofstream txt_file(temp_txt_path, std::ios::out | std::ios::binary);
@@ -190,9 +210,7 @@ bool DecryptionWorker::processSingleEncryptedFile(IDispatch* pDTE, IDispatch* pI
 	txt_file.write(decrypted_content.c_str(), decrypted_content.length());
 	txt_file.close();
 
-	// 重命名/复制
 	std::error_code ec;
-	// 确保目标文件不存在，以防 rename 失败
 	if (fs::exists(final_dest_path)) {
 		fs::remove(final_dest_path);
 	}
