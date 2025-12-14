@@ -32,7 +32,7 @@
   </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
     <QtInstall>5.14.2_msvc2017_64</QtInstall>
-    <QtModules>core;gui;widgets</QtModules>
+    <QtModules>core;xml;gui;axcontainer;svg;widgets</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
@@ -101,17 +101,41 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="logindialog.cpp" />
+    <ClCompile Include="pagegithelpers.cpp" />
+    <ClCompile Include="pageutilities.cpp" />
+    <ClCompile Include="projectparser.cpp" />
+    <ClCompile Include="settingsdialog.cpp" />
+    <ClCompile Include="solutionmanager.cpp" />
+    <ClCompile Include="statisticsworker.cpp" />
     <QtRcc Include="fileCopierExe.qrc" />
     <QtUic Include="fileCopierExe.ui" />
     <QtMoc Include="fileCopierExe.h" />
+    <ClCompile Include="codetowordworker.cpp" />
     <ClCompile Include="decryptionworker.cpp">
       <OpenMPSupport Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</OpenMPSupport>
     </ClCompile>
+    <ClCompile Include="encodingworker.cpp" />
     <ClCompile Include="fileCopierExe.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="decryptionworker.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="codetowordworker.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="encodingworker.h" />
+    <QtMoc Include="statisticsworker.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="logindialog.h" />
+    <QtMoc Include="settingsdialog.h" />
+    <ClInclude Include="solutionmanager.h" />
+    <QtMoc Include="pagegithelpers.h" />
+    <QtMoc Include="pageutilities.h" />
+    <ClInclude Include="projectparser.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">

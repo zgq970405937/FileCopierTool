@@ -6,69 +6,123 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>427</width>
-    <height>509</height>
+    <width>500</width>
+    <height>600</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>fileCopier</string>
+   <string>文件处理工具</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QGridLayout" name="gridLayout">
-    <item row="1" column="0">
-     <widget class="QPushButton" name="startButton">
-      <property name="text">
-       <string>开始处理</string>
+   <layout class="QVBoxLayout" name="verticalLayout_main">
+    <item>
+     <widget class="QTabWidget" name="tabWidget">
+      <property name="currentIndex">
+       <number>1</number>
       </property>
-     </widget>
-    </item>
-    <item row="0" column="0">
-     <layout class="QVBoxLayout" name="verticalLayout">
-      <item>
-       <layout class="QHBoxLayout" name="horizontalLayout">
-        <item>
+      <!-- Tab 1: 原来的解密功能 -->
+      <widget class="QWidget" name="tab_decrypt">
+       <attribute name="title">
+        <string>VS解密与复制</string>
+       </attribute>
+       <layout class="QGridLayout" name="gridLayout_1">
+        <item row="0" column="0">
          <widget class="QLabel" name="label">
           <property name="text">
-           <string>源文件夹</string>
+           <string>源文件夹(加密)</string>
           </property>
          </widget>
         </item>
-        <item>
+        <item row="0" column="1">
          <widget class="QLineEdit" name="sourcePathLineEdit"/>
         </item>
-        <item>
+        <item row="0" column="2">
          <widget class="QPushButton" name="selectSourceButton">
           <property name="text">
            <string>选择</string>
           </property>
          </widget>
         </item>
-       </layout>
-      </item>
-      <item>
-       <layout class="QHBoxLayout" name="horizontalLayout_2">
-        <item>
+        <item row="1" column="0">
          <widget class="QLabel" name="label_2">
           <property name="text">
            <string>目标文件夹</string>
           </property>
          </widget>
         </item>
-        <item>
+        <item row="1" column="1">
          <widget class="QLineEdit" name="destPathLineEdit"/>
         </item>
-        <item>
+        <item row="1" column="2">
          <widget class="QPushButton" name="selectDestButton">
           <property name="text">
            <string>选择</string>
           </property>
          </widget>
         </item>
+        <item row="2" column="0" colspan="3">
+         <widget class="QPushButton" name="startButton">
+          <property name="text">
+           <string>开始解密复制</string>
+          </property>
+         </widget>
+        </item>
        </layout>
-      </item>
-     </layout>
+      </widget>
+      
+      <!-- Tab 2: 新增的代码转Word功能 -->
+      <widget class="QWidget" name="tab_word">
+       <attribute name="title">
+        <string>生成代码文档(Word)</string>
+       </attribute>
+       <layout class="QGridLayout" name="gridLayout_2">
+        <item row="0" column="0">
+         <widget class="QLabel" name="label_3">
+          <property name="text">
+           <string>项目根目录</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QLineEdit" name="projectPathLineEdit"/>
+        </item>
+        <item row="0" column="2">
+         <widget class="QPushButton" name="selectProjectButton">
+          <property name="text">
+           <string>选择</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QLabel" name="label_4">
+          <property name="text">
+           <string>保存Word路径</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QLineEdit" name="wordSavePathLineEdit"/>
+        </item>
+        <item row="1" column="2">
+         <widget class="QPushButton" name="selectWordSaveButton">
+          <property name="text">
+           <string>选择</string>
+          </property>
+         </widget>
+        </item>
+        <item row="2" column="0" colspan="3">
+         <widget class="QPushButton" name="startWordButton">
+          <property name="text">
+           <string>开始生成文档</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
     </item>
-    <item row="2" column="0">
+    <!-- 公用的日志区域 -->
+    <item>
      <widget class="QTextEdit" name="logTextEdit">
       <property name="readOnly">
        <bool>true</bool>
@@ -82,8 +136,8 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>427</width>
-     <height>26</height>
+     <width>500</width>
+     <height>23</height>
     </rect>
    </property>
   </widget>

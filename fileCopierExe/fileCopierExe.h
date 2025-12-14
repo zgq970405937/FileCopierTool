@@ -1,38 +1,173 @@
-#ifndef FILECOPIEREXE_H
-#define FILECOPIEREXE_H
+#pragma once
 
 #include <QMainWindow>
-#include <QThread> // <-- 添加这一行
+#include <QTreeWidget>
+#include <QTextEdit>
+#include <QStackedWidget>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSplitter>
+#include <QGroupBox>
+#include <QComboBox>
+#include <QThread>
+#include <QFileInfo>
+#include <QTableWidget>
+#include <QMenu>
+#include <QListWidget>
 
-namespace Ui {
-	class fileCopierExe;
-}
+// --- 前置声明 ---
+class NavButton;
+class PageUtilities;
+class PageGitHelpers;
+class QThread;
+struct SolutionEntry;
+class QPropertyAnimation;
+class QEnterEvent;
+
+// --- 枚举 ---
+enum TreeItemType {
+    TypeSolution = 0, TypeProject, TypeFile,
+    TypeToolUtils = 1001, TypeToolGit = 1002
+};
 
 class fileCopierExe : public QMainWindow
 {
-	Q_OBJECT
+    Q_OBJECT
 
 public:
-	explicit fileCopierExe(QWidget *parent = nullptr);
-	~fileCopierExe();
+    fileCopierExe(QWidget* parent = nullptr);
+    ~fileCopierExe();
+
+    void applyTheme(bool isDark);
+    void log(const QString& msg);
 
 private slots:
-	void on_selectSourceButton_clicked();
-	void on_selectDestButton_clicked();
-	void on_startButton_clicked();
+    // --- 核心导航 ---
+    void onNavButtonClicked(int index);
+    void onSidebarTreeClicked(QTreeWidgetItem* item, int column);
+    void onToolListClicked(QListWidgetItem* item);
+    void animateSidebar(bool show);
 
-	// 新增一个槽，用于处理后台线程发来的错误
-	void handleWorkerError(const QString& error);
+    // --- 用户 & 设置 ---
+    void onUserMenuTriggered();
+    void onSettingsClicked();
 
-	// 新增一个槽，用于在处理完成后恢复界面
-	void onProcessingFinished();
+    // --- 主页 (解决方案库) ---
+    void onBtnAddSlnClicked();
+    void onBtnRemoveSlnClicked();
+    void onTableDoubleClicked(int row, int col);
+   // void onBtnHomeClicked();
+   // void onBtnLoadSlnClicked(); // 旧接口适配
 
-public: // 将 log 函数改为 public，以便在其他地方调用
-	void log(const QString &message);
+    // --- 解决方案管理 ---
+    void onBtnSolSaveInfoClicked();
+    void onBtnSolPackClicked();
+    void onBtnSolOpenDirClicked();
+    void onBtnSolGenWordClicked();
+    void onBtnSolCleanClicked();
+    void onBtnSolDecryptBackupClicked();
+
+    // --- 项目管理 ---
+    void onBtnProjDecryptClicked();
+    void onBtnProjEncodingClicked();
+    void onBtnProjCleanClicked();
+    void onBtnProjGitDiffClicked();
+
+    // --- 文件管理 ---
+    void onBtnFileOpenDirClicked();
+
+    // --- 通用 ---
+    void onCommandPaletteTriggered();
+    void handleWorkerError(const QString& error);
+    void onProcessingFinished();
 
 private:
-	Ui::fileCopierExe *ui;
-	QThread* m_workerThread; // <-- 添加线程成员指针
+    // UI 初始化
+    void initUI();
+    void initStyle();
+    void createToolsNode();
+
+    // [核心修复] 补全UI构建块的声明
+    QWidget* createNavRail();
+    QWidget* createSidebar();
+    QWidget* createWorkspace();
+
+    // 页面构建器
+    QWidget* createWelcomePage();
+    QWidget* createHomePage();
+    QWidget* createSolutionPage();
+    QWidget* createProjectPage();
+    QWidget* createFilePage();
+
+    // 逻辑
+    void refreshSolutionList();
+    void openSolution(const QString& path);
+    void loadSolutionDetails(const QString& slnPath);
+    void updateProjectDashboard(const QString& projName, const QString& projPath);
+
+    // --- 成员 ---
+    QThread* m_workerThread = nullptr;
+    QString m_currentSlnPath;
+    QString m_currentProjPath;
+    QString m_currentFilePath;
+
+    // --- UI 组件 ---
+    QList<NavButton*> m_navButtons;
+
+    QWidget* sidebarContainer;
+    QStackedWidget* sidebarStack;
+    QTreeWidget* projectTree;
+    QListWidget* toolList;
+
+    QLabel* workspaceTitle;
+    QStackedWidget* contentStack;
+    QTextEdit* logOutput;
+
+    // 页面指针
+    QWidget* pageHome;
+    QWidget* pageWelcome;
+    QWidget* pageSolution;
+    QWidget* pageProject;
+    QWidget* pageFile;
+    PageUtilities* pageUtils;
+    PageGitHelpers* pageGit;
+
+    // 主页
+    QTableWidget* tableSolutions;
+
+    // 解决方案页
+    QLineEdit* editSolName;
+    QLineEdit* editSolPath;
+    QLabel* lblSolTime;
+    QTextEdit* textSolDesc;
+
+    // 项目页
+    QLabel* lblProjName;
+    QLabel* lblProjPath;
+
+    // 文件页
+    QTextEdit* codePreview;
+    QStackedWidget* mainArea;
 };
 
-#endif // FILECOPIEREXE_H
+// --- 自定义按钮 (实现移至 .cpp) ---
+class NavButton : public QPushButton {
+    Q_OBJECT
+        Q_PROPERTY(QColor currentBgColor READ getCurrentBgColor WRITE setCurrentBgColor)
+public:
+    NavButton(const QIcon& icon, const QString& tooltip, QWidget* parent = nullptr);
+    QColor getCurrentBgColor() const;
+    void setCurrentBgColor(const QColor& color);
+    void setSelected(bool selected);
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void enterEvent(QEvent*) override;
+    void enterEvent(QEnterEvent* e);
+    void leaveEvent(QEvent*) override;
+private:
+    QPropertyAnimation* m_anim;
+    QColor m_bgColor;
+    QIcon m_icon;
+    bool m_isSelected = false;
+};
